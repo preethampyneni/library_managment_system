@@ -126,6 +126,16 @@ function createInMemoryMongoDb() {
           docs.splice(idx, 1);
           return { deletedCount: 1 };
         },
+        async deleteMany(filter = {}) {
+          let deletedCount = 0;
+          for (let i = docs.length - 1; i >= 0; i -= 1) {
+            if (matchesFilter(docs[i], filter)) {
+              docs.splice(i, 1);
+              deletedCount += 1;
+            }
+          }
+          return { deletedCount };
+        },
         aggregate(pipeline = []) {
           let result = [...docs];
           for (const stage of pipeline) {

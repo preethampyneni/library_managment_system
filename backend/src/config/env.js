@@ -20,6 +20,10 @@ const defaultDatabasePath = isVercel
   ? path.join(writableRoot, 'data', 'library.db')
   : path.resolve(backendRoot, './data/library.db');
 
+const configuredDbPath = process.env.DATABASE_PATH
+  ? path.resolve(backendRoot, process.env.DATABASE_PATH)
+  : defaultDatabasePath;
+
 export const env = {
   backendRoot,
   isVercel,
@@ -28,9 +32,8 @@ export const env = {
   frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5173').trim(),
   jwtSecret: process.env.JWT_SECRET.trim(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
-  databasePath: process.env.DATABASE_PATH
-    ? path.resolve(backendRoot, process.env.DATABASE_PATH)
-    : defaultDatabasePath,
+  databasePath:
+    isVercel && !configuredDbPath.startsWith(os.tmpdir()) ? defaultDatabasePath : configuredDbPath,
   mongodbUri: (process.env.MONGODB_URI || '').trim(),
   adminUsername: (process.env.ADMIN_USERNAME || '').trim(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
