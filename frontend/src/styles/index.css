@@ -1488,17 +1488,17 @@ input[type='file'].input {
 
 .table th {
   text-align: left;
-  padding: 11px 14px;
+  padding: 10px 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-weight: 500;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   white-space: nowrap;
 }
 
 .table td {
-  padding: 13px 14px;
+  padding: 11px 12px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
   color: var(--text-secondary);

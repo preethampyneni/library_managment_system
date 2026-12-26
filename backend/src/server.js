@@ -1,20 +1,12 @@
 import { env } from './config/env.js';
 import app from './app.js';
-import { closeDb, initDb } from './db/sqlite.js';
-import { closeMongo, connectMongo } from './db/mongo.js';
-import { runSeed } from './db/seed.js';
+import { ensureInitialized } from './db/bootstrap.js';
+import { closeDb } from './db/sqlite.js';
+import { closeMongo } from './db/mongo.js';
 
 async function startServer() {
-  const db = initDb();
+  await ensureInitialized();
   console.log(`SQLite database ready at: ${env.databasePath}`);
-
-  const userCountRow = db.prepare('SELECT COUNT(*) AS count FROM users').get();
-  if (userCountRow.count === 0 && env.adminUsername && env.adminPassword) {
-    const seeded = await runSeed(db);
-    console.log('Initial database seed complete:', seeded);
-  }
-
-  await connectMongo(env.mongodbUri);
 
   const server = app.listen(env.port, () => {
     console.log(`Library API server running on http://localhost:${env.port}`);
@@ -34,7 +26,11 @@ async function startServer() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!env.isVercel) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;

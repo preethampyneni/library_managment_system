@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import morgan from 'morgan';
 import { env } from './config/env.js';
+import { ensureInitialized } from './db/bootstrap.js';
 import { isMongoConnected } from './db/mongo.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
@@ -40,6 +41,16 @@ export function createApp() {
   }
 
   app.use(express.json({ limit: '1mb' }));
+
+  // Ensure DB, seed, and MongoDB are initialized on serverless cold starts (e.g. Vercel)
+  app.use(async (_req, _res, next) => {
+    try {
+      await ensureInitialized();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({

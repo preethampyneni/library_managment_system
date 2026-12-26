@@ -231,6 +231,20 @@ All JSON responses follow `{ "success": true, "data": ... }` or `{ "success": fa
 
 ---
 
+## Cloud Deployment (Vercel + Railway)
+
+Both `frontend/` and `backend/` are deployment-ready:
+
+### Frontend on Vercel (`Root Directory: frontend`)
+- Uses `frontend/vercel.json` for SPA route rewrites (`/(.*) -> /index.html`).
+- Set `VITE_API_URL` in Vercel Project Environment Variables to your hosted backend API URL (e.g. `https://<your-backend>.up.railway.app/api`).
+
+### Backend on Railway (Recommended for SQLite Persistence) or Vercel
+- **Railway (recommended for SQLite):** Set Root Directory to `/backend`, attach a persistent volume at `/data` with `DATABASE_PATH=/data/library.db`, and set `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `FRONTEND_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and optionally `MONGODB_URI`.
+- **Vercel Serverless (`Root Directory: backend`):** `backend/src/app.js` and `backend/src/server.js` export the Express `app` directly per Vercel's Node backend convention, initialize SQLite + auto-seed lazily on cold start, and automatically use `os.tmpdir()` (`/tmp/library-management`) when `VERCEL=1` is detected. Set `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `FRONTEND_URL`, and `MONGODB_URI` in Vercel Environment Variables. *(Note: SQLite on Vercel Serverless runs in ephemeral `/tmp` storage and resets between cold starts; use Railway with a volume or an external database for persistent SQLite data.)*
+
+---
+
 ## Course Concept Mapping
 
 | Concept | Implementation Files |
