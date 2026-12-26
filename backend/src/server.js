@@ -2,10 +2,17 @@ import { env } from './config/env.js';
 import app from './app.js';
 import { closeDb, initDb } from './db/sqlite.js';
 import { closeMongo, connectMongo } from './db/mongo.js';
+import { runSeed } from './db/seed.js';
 
 async function startServer() {
-  initDb();
+  const db = initDb();
   console.log(`SQLite database ready at: ${env.databasePath}`);
+
+  const userCountRow = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+  if (userCountRow.count === 0 && env.adminUsername && env.adminPassword) {
+    const seeded = await runSeed(db);
+    console.log('Initial database seed complete:', seeded);
+  }
 
   await connectMongo(env.mongodbUri);
 
