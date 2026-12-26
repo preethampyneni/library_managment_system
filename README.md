@@ -218,6 +218,7 @@ All JSON responses follow `{ "success": true, "data": ... }` or `{ "success": fa
 |---|---|---|---|
 | GET | `/api/dashboard/stats` | Admin | Totals (titles, copies, available, borrowed, students, pending, overdue) + overdue list |
 | GET | `/api/students` | Admin | Registered students with active loan counts |
+| DELETE | `/api/students/:id` | Admin | Delete a student and their borrowing history/reviews (blocked if active loans exist) |
 | GET | `/api/reports/history.csv` | Admin | Streamed CSV export with spreadsheet formula-injection protection |
 
 ### MongoDB Reviews & Activity Logs

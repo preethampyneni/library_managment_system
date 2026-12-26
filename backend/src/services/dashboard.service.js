@@ -1,5 +1,9 @@
+import { getMongoDb } from '../db/mongo.js';
 import { getDb } from '../db/sqlite.js';
+import { AppError } from '../utils/AppError.js';
 import { isOverdue } from '../utils/dates.js';
+import { logError } from '../utils/logger.js';
+import { recordActivity } from './activity.service.js';
 
 export function getDashboardStats() {
   const db = getDb();
@@ -81,4 +85,79 @@ export function listStudentsWithLoans() {
     pending_request_count: row.pending_request_count || 0,
     returned_count: row.returned_count || 0,
   }));
+}
+
+export async function deleteStudentById(studentUserId, actor) {
+  const db = getDb();
+
+  const tx = db.transaction(() => {
+    const student = db
+      .prepare(
+        `SELECT id, name, email, student_id, role
+         FROM users
+         WHERE id = ? AND role = 'student'`
+      )
+      .get(studentUserId);
+
+    if (!student) {
+      throw new AppError('Student not found.', 404);
+    }
+
+    const activeLoanRow = db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM borrow_requests
+         WHERE user_id = ? AND status = 'approved'`
+      )
+      .get(studentUserId);
+
+    if (activeLoanRow.count > 0) {
+      throw new AppError(
+        `Cannot delete student while they have ${activeLoanRow.count} active borrowed book${
+          activeLoanRow.count === 1 ? '' : 's'
+        }.`,
+        409
+      );
+    }
+
+    const reqDelete = db
+      .prepare('DELETE FROM borrow_requests WHERE user_id = ?')
+      .run(studentUserId);
+
+    db.prepare(`DELETE FROM users WHERE id = ? AND role = 'student'`).run(studentUserId);
+
+    return {
+      id: student.id,
+      name: student.name,
+      email: student.email,
+      student_id: student.student_id,
+      deletedRequestsCount: reqDelete.changes,
+    };
+  });
+
+  const deleted = tx();
+
+  try {
+    const mongoDb = getMongoDb();
+    if (mongoDb) {
+      await mongoDb.collection('reviews').deleteMany({ userId: studentUserId });
+    }
+  } catch (err) {
+    await logError(err, { source: 'dashboard.deleteStudentById.mongoCleanup', studentUserId });
+  }
+
+  await recordActivity({
+    action: 'STUDENT_DELETED',
+    actor,
+    targetType: 'student',
+    targetId: deleted.id,
+    details: {
+      name: deleted.name,
+      email: deleted.email,
+      student_id: deleted.student_id,
+      deletedRequestsCount: deleted.deletedRequestsCount,
+    },
+  });
+
+  return deleted;
 }

@@ -537,4 +537,64 @@ describe('Library Management API', () => {
     assert.match(csvRes.headers['content-type'], /text\/csv/);
     assert.ok(csvRes.text.includes('Request ID,Student Name'));
   });
+
+  it('allows admin to delete a student without active loans and blocks deleting one with active loans', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      name: 'Disposable Student',
+      email: 'disposable@example.edu',
+      student_id: 'TEST-STU-DEL',
+      password: 'Password@123',
+    });
+    assert.equal(reg.status, 201);
+    const delUserId = reg.body.data.user.id;
+    const delToken = reg.body.data.token;
+
+    // Student cannot delete a student
+    const forbidden = await request(app)
+      .delete(`/api/students/${delUserId}`)
+      .set('Authorization', `Bearer ${student1Token}`);
+    assert.equal(forbidden.status, 403);
+
+    // Borrow and approve a book for this student
+    const booksRes = await request(app)
+      .get('/api/books?limit=5')
+      .set('Authorization', `Bearer ${delToken}`);
+    const bookId = booksRes.body.data.items[1].id;
+
+    const reqRes = await request(app)
+      .post('/api/requests')
+      .set('Authorization', `Bearer ${delToken}`)
+      .send({ book_id: bookId });
+    assert.equal(reqRes.status, 201);
+    const reqId = reqRes.body.data.request.id;
+
+    const appRes = await request(app)
+      .patch(`/api/requests/${reqId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(appRes.status, 200);
+
+    // Cannot delete while student has active loan -> 409
+    const blockedDel = await request(app)
+      .delete(`/api/students/${delUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(blockedDel.status, 409);
+
+    // Return the book, then deletion succeeds
+    const retRes = await request(app)
+      .patch(`/api/requests/${reqId}/return`)
+      .set('Authorization', `Bearer ${delToken}`);
+    assert.equal(retRes.status, 200);
+
+    const okDel = await request(app)
+      .delete(`/api/students/${delUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(okDel.status, 200);
+    assert.equal(okDel.body.data.id, delUserId);
+
+    // Deleted student can no longer log in
+    const loginAfterDel = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'disposable@example.edu', password: 'Password@123' });
+    assert.equal(loginAfterDel.status, 401);
+  });
 });

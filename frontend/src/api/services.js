@@ -35,6 +35,7 @@ export const requestsApi = {
 export const adminApi = {
   stats: () => api.get('/dashboard/stats').then((r) => r.data.data),
   students: () => api.get('/students').then((r) => r.data.data.items),
+  deleteStudent: (id) => api.delete(`/students/${id}`).then((r) => r.data.data),
   activity: (params) => api.get('/activity', { params }).then((r) => r.data.data),
   downloadHistoryCsv: async () => {
     const response = await api.get('/reports/history.csv', { responseType: 'blob' });
